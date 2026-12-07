@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import Reveal from './Reveal'
 import { assets } from '../content/assets'
 import { contact, LOGO_MONO_URL } from '../content/site'
+import { submitQuote } from '../lib/inquiries'
+import { useToast } from './Toast'
 
 const ease = [0.22, 1, 0.36, 1]
 
@@ -72,6 +75,37 @@ const textareaClass =
  * right: Let’s talk 86 · dual 30 desc · Q/A 18/15 · heads glass card
  */
 export default function LetsTalk() {
+  const showToast = useToast()
+  const [status, setStatus] = useState('idle')
+  const [error, setError] = useState('')
+
+  async function onSubmit(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const data = new FormData(form)
+    setStatus('sending')
+    setError('')
+
+    try {
+      await submitQuote({
+        name: String(data.get('name') || ''),
+        company: String(data.get('company') || ''),
+        email: String(data.get('email') || ''),
+        phone: String(data.get('phone') || ''),
+        service: String(data.get('service') || ''),
+        budget: String(data.get('budget') || ''),
+        timeline: String(data.get('timeline') || ''),
+        brief: String(data.get('brief') || ''),
+      })
+      form.reset()
+      setStatus('idle')
+      showToast('Email sent. We’ll reply within one business day.')
+    } catch (submitError) {
+      setStatus('error')
+      setError(submitError.message || 'Failed to submit')
+    }
+  }
+
   return (
     <section id="contact" className="bg-[#F5F5F5] px-[6px] py-0 md:px-[10px]">
       <Reveal delay={20} y={120}>
@@ -95,12 +129,7 @@ export default function LetsTalk() {
                   </p>
                 </div>
 
-                <form
-                  className="flex max-w-[426px] flex-col gap-4"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                  }}
-                >
+                <form className="flex max-w-[426px] flex-col gap-4" onSubmit={onSubmit}>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Full name*">
                       <input
@@ -208,11 +237,18 @@ export default function LetsTalk() {
                     </span>
                   </label>
 
+                  {status === 'error' && (
+                    <p className="font-['Gilroy-Medium'] text-[13px] text-[#B42318]" role="alert">
+                      {error}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="inline-flex h-[52px] w-full items-center justify-center overflow-hidden rounded-full bg-[#0A0A0A] font-['Gilroy-Bold'] text-[15px] font-normal text-white transition hover:opacity-90 md:h-[56px] md:text-[16px]"
+                    disabled={status === 'sending'}
+                    className="inline-flex h-[52px] w-full items-center justify-center overflow-hidden rounded-full bg-[#0A0A0A] font-['Gilroy-Bold'] text-[15px] font-normal text-white transition hover:opacity-90 disabled:opacity-60 md:h-[56px] md:text-[16px]"
                   >
-                    Send Request
+                    {status === 'sending' ? 'Sending…' : 'Send Request'}
                   </button>
                 </form>
               </div>

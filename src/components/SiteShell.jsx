@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import Navbar from './Navbar'
 import Footer from './Footer'
 import PageIntro from './PageIntro'
+import { ToastProvider } from './Toast'
 
 const ease = [0.76, 0, 0.24, 1]
 
@@ -53,6 +54,7 @@ export default function SiteShell() {
   }, [location.pathname, location.hash])
 
   return (
+    <ToastProvider>
     <div className="min-h-svh bg-[#F5F5F5]">
       {showCurtain ? <PageIntro onDone={handleIntroReveal} /> : null}
 
@@ -69,5 +71,6 @@ export default function SiteShell() {
         </div>
       </motion.div>
     </div>
+    </ToastProvider>
   )
 }

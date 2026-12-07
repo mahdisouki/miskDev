@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import Reveal from '../components/Reveal'
 import { EMAIL, contact } from '../content/site'
+import { submitContact } from '../lib/inquiries'
+import { useToast } from '../components/Toast'
 
 const ease = [0.22, 1, 0.36, 1]
 
@@ -47,11 +49,12 @@ function CheckIcon({ muted = false }) {
   )
 }
 
-function SubmitDualButton({ children }) {
+function SubmitDualButton({ children, disabled }) {
   return (
     <motion.button
       type="submit"
-      className="relative inline-flex h-[50px] w-fit shrink-0 items-center justify-center gap-2 overflow-hidden rounded-full bg-[#0A0A0A] px-[30px] py-[18px] font-['Gilroy-Bold'] text-[14px] font-normal leading-[16.8px] text-white"
+      disabled={disabled}
+      className="relative inline-flex h-[50px] w-fit shrink-0 items-center justify-center gap-2 overflow-hidden rounded-full bg-[#0A0A0A] px-[30px] py-[18px] font-['Gilroy-Bold'] text-[14px] font-normal leading-[16.8px] text-white disabled:opacity-60"
       initial="rest"
       whileHover="hover"
       animate="rest"
@@ -175,6 +178,46 @@ function BudgetPill({ label, selected, onSelect }) {
 export default function ContactPage() {
   const [interests, setInterests] = useState(() => new Set(contact.defaultInterests))
   const [budget, setBudget] = useState('Not sure yet')
+  const showToast = useToast()
+  const [status, setStatus] = useState('idle')
+  const [error, setError] = useState('')
+
+  async function onSubmit(event) {
+    event.preventDefault()
+    if (interests.size === 0) {
+      setStatus('error')
+      setError('Select at least one service.')
+      return
+    }
+
+    const form = event.currentTarget
+    const data = new FormData(form)
+    setStatus('sending')
+    setError('')
+
+    try {
+      await submitContact({
+        name: String(data.get('name') || ''),
+        email: String(data.get('email') || ''),
+        phone: String(data.get('phone') || ''),
+        interests: [...interests],
+        industry: String(data.get('industry') || ''),
+        location: String(data.get('location') || ''),
+        targetMarket: String(data.get('targetMarket') || ''),
+        website: String(data.get('website') || ''),
+        budget,
+        message: String(data.get('message') || ''),
+      })
+      form.reset()
+      setInterests(new Set(contact.defaultInterests))
+      setBudget('Not sure yet')
+      setStatus('idle')
+      showToast('Email sent. We’ll reply within one business day.')
+    } catch (submitError) {
+      setStatus('error')
+      setError(submitError.message || 'Failed to submit')
+    }
+  }
 
   const toggleInterest = (label, next) => {
     setInterests((prev) => {
@@ -202,12 +245,7 @@ export default function ContactPage() {
             </Reveal>
 
             <Reveal delay={80} className="w-full min-w-0 lg:flex lg:justify-end">
-              <form
-                className="flex w-full max-w-[671px] flex-col gap-8 md:gap-10"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                }}
-              >
+              <form className="flex w-full max-w-[671px] flex-col gap-8 md:gap-10" onSubmit={onSubmit}>
                 <div className="flex flex-col">
                   <FormField>
                     <input
@@ -355,6 +393,7 @@ export default function ContactPage() {
                 </FormField>
 
                 <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+                  <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <label className="flex items-start gap-3 font-['Gilroy-Medium'] text-[12px] leading-relaxed text-[#888888]">
                     <input type="checkbox" required className="mt-0.5 size-4 shrink-0 accent-[#0A0A0A]" />
                     <span>
@@ -369,8 +408,16 @@ export default function ContactPage() {
                       .
                     </span>
                   </label>
+                  {status === 'error' && (
+                    <p className="font-['Gilroy-Medium'] text-[13px] text-[#B42318]" role="alert">
+                      {error}
+                    </p>
+                  )}
+                  </div>
 
-                  <SubmitDualButton>Discuss your project</SubmitDualButton>
+                  <SubmitDualButton disabled={status === 'sending'}>
+                    {status === 'sending' ? 'Sending…' : 'Discuss your project'}
+                  </SubmitDualButton>
                 </div>
               </form>
             </Reveal>
